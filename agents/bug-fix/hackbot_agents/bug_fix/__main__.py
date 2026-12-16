@@ -1,3 +1,6 @@
+import json
+import logging
+
 from hackbot_runtime import HackbotContext, checkout_revision, run_async
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -63,6 +66,27 @@ async def main(ctx: HackbotContext) -> BugFixResult:
     else:
         await ctx.prepare_repo()
 
+    stats = ctx.firefox.objdir / "sccache-stats.json"
+    # A reused workspace can contain a previous run's counters.
+    try:
+        stats.unlink(missing_ok=True)
+    except OSError:
+        logging.exception("Could not clear previous sccache statistics")
+        return await _run(ctx, inputs)
+
+    try:
+        return await _run(ctx, inputs)
+    finally:
+        try:
+            if stats.is_file() and not stats.is_symlink():
+                ctx.publish_json(
+                    "logs/sccache-stats.json", json.loads(stats.read_text())
+                )
+        except Exception:
+            logging.exception("Could not publish sccache statistics")
+
+
+async def _run(ctx: HackbotContext, inputs: AgentInputs) -> BugFixResult:
     return await run_bug_fix(
         bugzilla_mcp_server={
             "type": "http",

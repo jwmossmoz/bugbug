@@ -5,6 +5,14 @@ records the fix as a Phabricator patch. It also answers `@hackbot` mentions on
 Phabricator revisions and `needinfo?` requests on Bugzilla. Agent logic in
 `hackbot_agents/bug_fix/`.
 
+## Build statistics
+
+When Firefox uses sccache with the agent's default desktop mozconfig, the run
+publishes `logs/sccache-stats.json`. It contains the last completed build's
+snapshot of the sccache server counters, including hits, misses and errors.
+The counters can include earlier builds served by the same daemon. A missing
+file does not prove that sccache was disabled.
+
 ## How it works
 
 Every run reads Bugzilla and Phabricator through a [broker](hackbot_agents/bug_fix/broker.py)

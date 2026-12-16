@@ -135,6 +135,9 @@ def _write_mozconfig(fx_ctx: FirefoxContext) -> None:
         # For the evaluate_js_shell tool: desktop builds skip the JS shell.
         "ac_add_options --enable-js-shell\n"
         f"mk_add_options MOZ_OBJDIR={quote(str(fx_ctx.objdir))}\n"
+        # Firefox's Makefile writes sccache-stats.json only when using sccache.
+        "export SCCACHE_VERBOSE_STATS=1\n"
+        f"mk_add_options {quote(f'export UPLOAD_PATH={fx_ctx.objdir}')}\n"
     )
 
 
