@@ -106,7 +106,7 @@ class Runner:
             src,
             tree.mozconfig(src),
             src / tree.OBJDIR,
-            upload_dir=self.ctx.firefox_upload_dir,
+            upload_dir=self.ctx.log_path.parent,
         )
         if not result.get("success"):
             output = (result.get("stdout") or "") + (result.get("stderr") or "")

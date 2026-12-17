@@ -168,11 +168,7 @@ async def build_firefox(
     mozconfig, objdir = ctx.build_config()
     mozconfig_p = Path(mozconfig_path) if mozconfig_path else mozconfig
     return await _build_firefox(
-        firefox_dir_p,
-        mozconfig_p,
-        objdir,
-        target=target,
-        upload_dir=ctx.upload_dir,
+        firefox_dir_p, mozconfig_p, objdir, target=target, upload_dir=ctx.upload_dir
     )
 
 

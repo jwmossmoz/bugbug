@@ -237,7 +237,7 @@ async def test_failed_android_bootstrap_keeps_building_desktop(tmp_path):
 async def test_full_build_requests_firefox_sccache_report(tmp_path, monkeypatch):
     src = _mach_logging_mozconfig(tmp_path)
     ctx = firefox.FirefoxContext.from_source_repo(src)
-    ctx.upload_dir = tmp_path / "uploads"
+    ctx.upload_dir = tmp_path
     monkeypatch.delenv("UPLOAD_PATH", raising=False)
     (src / "mach").write_text(
         '#!/bin/sh\ntest "$SCCACHE_VERBOSE_STATS" = 1 || exit 1\n'
@@ -249,21 +249,24 @@ async def test_full_build_requests_firefox_sccache_report(tmp_path, monkeypatch)
     assert "UPLOAD_PATH" not in os.environ
 
 
-async def test_build_target_compiles_the_directory_after_its_prerequisites(tmp_path):
+async def test_build_target_compiles_the_directory_after_its_prerequisites(
+    tmp_path, monkeypatch
+):
+    monkeypatch.delenv("UPLOAD_PATH", raising=False)
     src = tmp_path / "firefox"
     src.mkdir()
     mach = src / "mach"
-    mach.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/mach.log"\n')
+    mach.write_text(
+        f'#!/bin/sh\ntest -z "$UPLOAD_PATH" || exit 1\necho "$*" >> "{tmp_path}/mach.log"\n'
+    )
     mach.chmod(0o755)
     (src / ".mozconfig").write_text("")
     objdir = tmp_path / "obj"
     (objdir / "build" / "clang-plugin").mkdir(parents=True)
 
-    uploads = tmp_path / "uploads"
     result = await run_build(
-        src, src / ".mozconfig", objdir, target="image", upload_dir=uploads
+        src, src / ".mozconfig", objdir, target="image", upload_dir=tmp_path
     )
-    assert not uploads.exists()
 
     assert result["success"]
     assert (tmp_path / "mach.log").read_text().splitlines() == [

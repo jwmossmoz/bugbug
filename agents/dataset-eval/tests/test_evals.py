@@ -319,7 +319,7 @@ def test_grade(monkeypatch, tmp_path):
     restored, ran, built = [], [], [True]
 
     async def build(*args, upload_dir):
-        assert upload_dir == tmp_path / "uploads"
+        assert upload_dir == tmp_path
         return {"success": built[0], "stdout": "error: oops"}
 
     async def run_tests(src, harness, paths, report, prefs):
@@ -338,7 +338,7 @@ def test_grade(monkeypatch, tmp_path):
     published = []
     grader.ctx = SimpleNamespace(
         publish_file=lambda key, *a: published.append(key),
-        firefox_upload_dir=tmp_path / "uploads",
+        log_path=tmp_path / "agent.log",
     )
     suite = {"harness": "wpt", "paths": ["dom/x"], "prefs": {"dom.x.enabled": True}}
     baseline = {"0:a.html": _entry("OK", one="FAIL", two="PASS")}

@@ -228,7 +228,7 @@ class HackbotContext(BaseSettings):
         firefox = FirefoxContext.from_source_repo(
             self.repo_path, objdir=self._config.firefox.objdir
         )
-        firefox.upload_dir = self.firefox_upload_dir
+        firefox.upload_dir = self.log_path.parent
         return firefox
 
     @cached_property
@@ -262,10 +262,6 @@ class HackbotContext(BaseSettings):
         and :meth:`publish_log` becomes a no-op.
         """
         return Path(tempfile.mkdtemp(prefix=f"hackbot-{self.run_id}-")) / "agent.log"
-
-    @property
-    def firefox_upload_dir(self) -> Path:
-        return self.log_path.parent / "firefox"
 
     def fetch_parent_artifacts(self) -> None:
         """Make the parent run's artifacts available; called by the runtime."""

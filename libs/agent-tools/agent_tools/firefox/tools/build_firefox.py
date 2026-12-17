@@ -1,7 +1,6 @@
 """Build Firefox with a given mozconfig."""
 
 import asyncio
-import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -26,7 +25,7 @@ async def build_firefox(
         target: Optional build target (e.g. a directory like ``docshell/base``).
             When set, only that target is built -- far faster than a full tree
             build and enough to verify a localized fix compiles.
-        upload_dir: Per-run directory for Firefox build artifacts.
+        upload_dir: Existing per-run directory for Firefox build artifacts.
 
     Returns:
         Dict with build result information (success, build_dir, message,
@@ -49,14 +48,9 @@ async def build_firefox(
         env["MOZCONFIG"] = str(mozconfig_path.resolve())
         env["CLAUDECODE"] = "1"
 
-        # Firefox's default make target writes sccache-stats.json when using sccache.
+        # Only Firefox's default make target writes sccache-stats.json.
         if upload_dir is not None and not target:
-            try:
-                upload_dir.mkdir(parents=True, exist_ok=True)
-                env["UPLOAD_PATH"] = str(upload_dir.resolve())
-                env["SCCACHE_VERBOSE_STATS"] = "1"
-            except OSError:
-                logging.exception("Could not prepare Firefox upload directory")
+            env.update(UPLOAD_PATH=str(upload_dir), SCCACHE_VERBOSE_STATS="1")
 
         # `mach bootstrap` installs rust under ~/.cargo/bin and clang under
         # ~/.mozbuild/clang/bin, neither of which is on the default PATH. Without
