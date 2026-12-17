@@ -102,7 +102,12 @@ class Runner:
         started = time.monotonic()
         stamp = tree.stamp(src)
         stamp.unlink(missing_ok=True)
-        result = await build_firefox(src, tree.mozconfig(src), src / tree.OBJDIR)
+        result = await build_firefox(
+            src,
+            tree.mozconfig(src),
+            src / tree.OBJDIR,
+            sccache_stats_path=self.ctx.sccache_stats_path,
+        )
         if not result.get("success"):
             output = (result.get("stdout") or "") + (result.get("stderr") or "")
             log.warning(

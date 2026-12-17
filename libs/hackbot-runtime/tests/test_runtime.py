@@ -138,6 +138,16 @@ def test_finish_publishes_agent_log_when_written(tmp_path):
     assert published.read_text() == "hello from the agent\n"
 
 
+def test_finish_publishes_sccache_stats_even_on_failure(tmp_path):
+    ctx = _ctx(tmp_path)
+    ctx.sccache_stats_path.write_text('{"returncode":1}\n')
+
+    assert _finish(ctx, RuntimeError("failed")) == 1
+
+    stats = ctx.run_artifacts_dir / "logs/sccache-stats.jsonl"
+    assert stats.read_text() == '{"returncode":1}\n'
+
+
 def test_finish_skips_log_when_none_written(tmp_path):
     ctx = _ctx(tmp_path)  # never touch ctx.log_path -> no file written
 

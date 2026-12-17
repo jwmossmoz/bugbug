@@ -225,9 +225,11 @@ class HackbotContext(BaseSettings):
             )
         from agent_tools.firefox import FirefoxContext
 
-        return FirefoxContext.from_source_repo(
+        firefox = FirefoxContext.from_source_repo(
             self.repo_path, objdir=self._config.firefox.objdir
         )
+        firefox.sccache_stats_path = self.sccache_stats_path
+        return firefox
 
     @cached_property
     def anthropic(self) -> AnthropicAuth:
@@ -260,6 +262,10 @@ class HackbotContext(BaseSettings):
         and :meth:`publish_log` becomes a no-op.
         """
         return Path(tempfile.mkdtemp(prefix=f"hackbot-{self.run_id}-")) / "agent.log"
+
+    @property
+    def sccache_stats_path(self) -> Path:
+        return self.log_path.with_name("sccache-stats.jsonl")
 
     def fetch_parent_artifacts(self) -> None:
         """Make the parent run's artifacts available; called by the runtime."""

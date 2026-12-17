@@ -5,12 +5,16 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .sccache import record_build
+
 
 async def build_firefox(
     firefox_dir: Path,
     mozconfig_path: Path,
     objdir: Path,
     target: str | None = None,
+    *,
+    sccache_stats_path: Path | None = None,
 ) -> dict[str, Any]:
     """Build Firefox using a specified mozconfig.
 
@@ -23,6 +27,7 @@ async def build_firefox(
         target: Optional build target (e.g. a directory like ``docshell/base``).
             When set, only that target is built -- far faster than a full tree
             build and enough to verify a localized fix compiles.
+        sccache_stats_path: Optional per-run JSONL log for compiler cache statistics.
 
     Returns:
         Dict with build result information (success, build_dir, message,
@@ -74,21 +79,23 @@ async def build_firefox(
                 stderr.decode("utf-8", errors="ignore") if stderr else "",
             )
 
-        if target:
-            # mach skips directory targets unless allowed (Bug 2014764). A
-            # directory needs the generated headers, and the clang plugin when
-            # configure enabled it, since every compile then loads the plugin.
-            returncode, stdout_output, stderr_output = await mach_build(
-                "pre-export", "export"
-            )
-            if returncode == 0:
-                plugin_dir = objdir / "build" / "clang-plugin"
-                plugin = ["build/clang-plugin"] if plugin_dir.is_dir() else []
+        async with record_build(sccache_stats_path, env, target) as record:
+            if target:
+                # mach skips directory targets unless allowed (Bug 2014764). A
+                # directory needs the generated headers, and the clang plugin when
+                # configure enabled it, since every compile then loads the plugin.
                 returncode, stdout_output, stderr_output = await mach_build(
-                    "--allow-subdirectory-build", *plugin, target
+                    "pre-export", "export"
                 )
-        else:
-            returncode, stdout_output, stderr_output = await mach_build()
+                if returncode == 0:
+                    plugin_dir = objdir / "build" / "clang-plugin"
+                    plugin = ["build/clang-plugin"] if plugin_dir.is_dir() else []
+                    returncode, stdout_output, stderr_output = await mach_build(
+                        "--allow-subdirectory-build", *plugin, target
+                    )
+            else:
+                returncode, stdout_output, stderr_output = await mach_build()
+            record["returncode"] = returncode
 
         if returncode == 0:
             return {

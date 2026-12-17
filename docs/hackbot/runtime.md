@@ -74,10 +74,20 @@ what makes local runs faithful.
 | --------------------------------- | ---------------------------------------------------------- |
 | `summary.json`                    | The run contract: status, error, findings, actions         |
 | `logs/agent.log`                  | The rendered agent transcript                              |
+| `logs/sccache-stats.jsonl`        | One record per instrumented Firefox build                  |
 | `changes/changes.patch`           | mbox patch, applied with `git am`                          |
 | `changes/changes.json`            | Base commit, repo URL, commits and files touched           |
 | `changes/phabricator_diff.json`   | Prebuilt Phabricator submission payload (only when needed) |
 | `attachments/<action_idx>/<name>` | Files attached to a recorded action                        |
+
+For native builds configured to use sccache, `build_firefox` records the target,
+duration in seconds, exit code and compiler cache counters. A directory build
+and its prerequisites count as one invocation. The tool uses Firefox's report
+when available and otherwise queries the daemon, including after failed builds.
+`delta` is the change in counters during the build. `snapshot` is the final
+reading when the baseline was missing or counters decreased. Counters are
+shared by builds using the same daemon. `source: unavailable` means no reading,
+not zero hits.
 
 ### Chained runs
 
