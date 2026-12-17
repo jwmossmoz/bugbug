@@ -1,6 +1,5 @@
 """Tests for the Firefox tools."""
 
-import json
 import os
 
 from agent_tools import firefox
@@ -235,100 +234,19 @@ async def test_failed_android_bootstrap_keeps_building_desktop(tmp_path):
     assert ctx.build_config() == (src / ".mozconfig", src / "objdir-ff-asan")
 
 
-async def test_sccache_records_full_and_failed_target_builds(tmp_path, monkeypatch):
+async def test_full_build_requests_firefox_sccache_report(tmp_path, monkeypatch):
     src = _mach_logging_mozconfig(tmp_path)
     ctx = firefox.FirefoxContext.from_source_repo(src)
-    ctx.sccache_stats_path = tmp_path / "stats.jsonl"
-    monkeypatch.setenv("UPLOAD_PATH", str(tmp_path))
-    monkeypatch.delenv("SCCACHE_VERBOSE_STATS", raising=False)
-    monkeypatch.delenv("SCCACHE_DISABLE", raising=False)
-    binary = tmp_path / "sccache"
-    monkeypatch.setenv("CCACHE", str(binary))
-    binary.write_text(f'#!/bin/sh\ncat "{tmp_path}/live"\n')
-    binary.chmod(0o755)
-
-    def report(hits):
-        return {
-            "version": "0.18.0",
-            "cache_location": "gcs",
-            "stats": {
-                "compile_requests": hits + 2,
-                "cache_hits": {"counts": {"C/C++": hits, "Rust": 1}},
-                "cache_misses": 1,
-            },
-        }
-
-    (tmp_path / "live").write_text(json.dumps(report(2)))
+    ctx.upload_dir = tmp_path / "uploads"
+    monkeypatch.delenv("UPLOAD_PATH", raising=False)
     (src / "mach").write_text(
-        "#!/bin/sh\n"
-        'test -z "${SCCACHE_VERBOSE_STATS+x}" || exit 1\n'
-        'if [ "$3" = pre-export ]; then exit 0; fi\n'
-        'if [ "$3" = --allow-subdirectory-build ]; then\n'
-        f"  echo '{json.dumps(report(5))}' > '{tmp_path}/live'\n"
-        "  exit 7\n"
-        "fi\n"
-        f"""echo '{json.dumps(report(12))}' > "$UPLOAD_PATH/sccache-stats.json"\n"""
+        '#!/bin/sh\ntest "$SCCACHE_VERBOSE_STATS" = 1 || exit 1\n'
+        'echo "{}" > "$UPLOAD_PATH/sccache-stats.json"\n'
     )
+
     assert (await firefox.build_firefox(ctx))["success"]
-    assert not (await firefox.build_firefox(ctx, target="image"))["success"]
-    # A subsequent full build that writes no report must not reuse the old one.
-    (src / "mach").write_text("#!/bin/sh\nexit 1\n")
-    assert not (await firefox.build_firefox(ctx))["success"]
-
-    full, partial, failed = map(
-        json.loads, ctx.sccache_stats_path.read_text().splitlines()
-    )
-    assert full["source"] == "firefox" and full["returncode"] == 0
-    assert full["before"] == report(2) and full["after"] == report(12)
-    assert partial["source"] == "daemon" and partial["returncode"] == 7
-    assert partial["target"] == "image" and partial["duration_s"] >= 0
-    assert partial["before"] == report(2) and partial["after"] == report(5)
-    assert failed["source"] == "daemon" and failed["after"] == report(5)
-
-
-async def test_sccache_empty_daemon_is_inconclusive(tmp_path, monkeypatch):
-    src = _mach_logging_mozconfig(tmp_path)
-    stats = tmp_path / "stats.jsonl"
-    binary = tmp_path / "sccache"
-    binary.write_text("""#!/bin/sh
-echo '{"stats":{"compile_requests":0}}'
-""")
-    binary.chmod(0o755)
-    monkeypatch.setenv("CCACHE", str(binary))
-    for key in ("UPLOAD_PATH", "SCCACHE_VERBOSE_STATS", "SCCACHE_DISABLE"):
-        monkeypatch.delenv(key, raising=False)
-    (src / "mach").write_text(
-        '#!/bin/sh\ntest -z "${UPLOAD_PATH+x}${SCCACHE_VERBOSE_STATS+x}" || exit 2\nexit 7\n'
-    )
-    await run_build(src, src / ".mozconfig", src / "obj", sccache_stats_path=stats)
-    record = json.loads(stats.read_text())
-    assert record["returncode"] == 7
-    assert record["indeterminate"] and record["after"]["stats"]["compile_requests"] == 0
-
-
-async def test_artifact_build_skips_sccache(tmp_path, monkeypatch):
-    src = _mach_logging_mozconfig(tmp_path)
-    ctx = firefox.FirefoxContext.from_source_repo(src)
-    ctx.sccache_stats_path = tmp_path / "stats.jsonl"
-    ctx.mozconfig.write_text("ac_add_options --enable-artifact-builds\n")
-    monkeypatch.setenv("CCACHE", "sccache")
-    monkeypatch.delenv("SCCACHE_DISABLE", raising=False)
-    assert (await firefox.build_firefox(ctx))["success"]
-    assert json.loads(ctx.sccache_stats_path.read_text())["skipped"] == "artifact"
-
-
-async def test_missing_sccache_does_not_fail_build(tmp_path, monkeypatch):
-    src = _mach_logging_mozconfig(tmp_path)
-    stats = tmp_path / "stats.jsonl"
-    monkeypatch.setenv("CCACHE", str(tmp_path / "missing/sccache"))
-    monkeypatch.delenv("SCCACHE_DISABLE", raising=False)
-    result = await run_build(
-        src, src / ".mozconfig", src / "obj", sccache_stats_path=stats
-    )
-    assert result["success"]
-    record = json.loads(stats.read_text())
-    assert record["source"] == "unavailable"
-    assert record["before"] is None and record["after"] is None
+    assert (ctx.upload_dir / "sccache-stats.json").is_file()
+    assert "UPLOAD_PATH" not in os.environ
 
 
 async def test_build_target_compiles_the_directory_after_its_prerequisites(tmp_path):
@@ -341,7 +259,11 @@ async def test_build_target_compiles_the_directory_after_its_prerequisites(tmp_p
     objdir = tmp_path / "obj"
     (objdir / "build" / "clang-plugin").mkdir(parents=True)
 
-    result = await run_build(src, src / ".mozconfig", objdir, target="image")
+    uploads = tmp_path / "uploads"
+    result = await run_build(
+        src, src / ".mozconfig", objdir, target="image", upload_dir=uploads
+    )
+    assert not uploads.exists()
 
     assert result["success"]
     assert (tmp_path / "mach.log").read_text().splitlines() == [

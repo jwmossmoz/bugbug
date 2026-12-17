@@ -74,22 +74,16 @@ what makes local runs faithful.
 | --------------------------------- | ---------------------------------------------------------- |
 | `summary.json`                    | The run contract: status, error, findings, actions         |
 | `logs/agent.log`                  | The rendered agent transcript                              |
-| `logs/sccache-stats.jsonl`        | One record per instrumented Firefox build                  |
+| `logs/sccache-stats.json`         | Native Firefox sccache report, when available              |
 | `changes/changes.patch`           | mbox patch, applied with `git am`                          |
 | `changes/changes.json`            | Base commit, repo URL, commits and files touched           |
 | `changes/phabricator_diff.json`   | Prebuilt Phabricator submission payload (only when needed) |
 | `attachments/<action_idx>/<name>` | Files attached to a recorded action                        |
 
-Each `build_firefox` call records its target, duration in seconds and exit code.
-A directory build and its prerequisites count as one call. `before` and `after`
-hold the original sccache JSON, or `null` for a missing reading. The tool uses a
-fresh Firefox report for `after` if available, otherwise it queries the daemon.
-It does not enable reporting or change the build environment.
-
-Counters are cumulative and can span several builds. A daemon can return empty
-counters after shutdown, so an `indeterminate` reading does not prove a build
-had no cache hits. `source: unavailable` means no final reading. `skipped` gives
-the reason the tool did not query sccache.
+For full builds, `build_firefox` asks Firefox to write its native sccache report
+to a per-run directory. The runtime publishes the last report Firefox wrote.
+Counters are cumulative for the daemon, not per build. Failed builds and
+directory targets may leave no report. Its absence does not prove sccache was off.
 
 ### Chained runs
 

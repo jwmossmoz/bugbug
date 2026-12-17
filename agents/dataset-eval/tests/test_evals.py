@@ -318,8 +318,8 @@ def test_summarize():
 def test_grade(monkeypatch, tmp_path):
     restored, ran, built = [], [], [True]
 
-    async def build(*args, sccache_stats_path):
-        assert sccache_stats_path == tmp_path / "stats.jsonl"
+    async def build(*args, upload_dir):
+        assert upload_dir == tmp_path / "uploads"
         return {"success": built[0], "stdout": "error: oops"}
 
     async def run_tests(src, harness, paths, report, prefs):
@@ -338,7 +338,7 @@ def test_grade(monkeypatch, tmp_path):
     published = []
     grader.ctx = SimpleNamespace(
         publish_file=lambda key, *a: published.append(key),
-        sccache_stats_path=tmp_path / "stats.jsonl",
+        firefox_upload_dir=tmp_path / "uploads",
     )
     suite = {"harness": "wpt", "paths": ["dom/x"], "prefs": {"dom.x.enabled": True}}
     baseline = {"0:a.html": _entry("OK", one="FAIL", two="PASS")}

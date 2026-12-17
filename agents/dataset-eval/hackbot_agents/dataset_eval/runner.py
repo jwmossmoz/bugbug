@@ -106,7 +106,7 @@ class Runner:
             src,
             tree.mozconfig(src),
             src / tree.OBJDIR,
-            sccache_stats_path=self.ctx.sccache_stats_path,
+            upload_dir=self.ctx.firefox_upload_dir,
         )
         if not result.get("success"):
             output = (result.get("stdout") or "") + (result.get("stderr") or "")

@@ -140,12 +140,14 @@ def test_finish_publishes_agent_log_when_written(tmp_path):
 
 def test_finish_publishes_sccache_stats_even_on_failure(tmp_path):
     ctx = _ctx(tmp_path)
-    ctx.sccache_stats_path.write_text('{"returncode":1}\n')
+    ctx.firefox_upload_dir.mkdir()
+    report = '{"stats":{"compile_requests":42}}\n'
+    (ctx.firefox_upload_dir / "sccache-stats.json").write_text(report)
 
     assert _finish(ctx, RuntimeError("failed")) == 1
 
-    stats = ctx.run_artifacts_dir / "logs/sccache-stats.jsonl"
-    assert stats.read_text() == '{"returncode":1}\n'
+    stats = ctx.run_artifacts_dir / "logs/sccache-stats.json"
+    assert stats.read_text() == report
 
 
 def test_finish_skips_log_when_none_written(tmp_path):

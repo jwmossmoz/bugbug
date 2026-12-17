@@ -35,7 +35,7 @@ class FirefoxContext:
     js_binary: Path
     # What bootstrap_firefox last set up, which build_firefox then builds for.
     application: str = "browser"
-    sccache_stats_path: Path | None = None
+    upload_dir: Path | None = None
 
     @property
     def android_mozconfig(self) -> Path:
@@ -172,7 +172,7 @@ async def build_firefox(
         mozconfig_p,
         objdir,
         target=target,
-        sccache_stats_path=ctx.sccache_stats_path,
+        upload_dir=ctx.upload_dir,
     )
 
 

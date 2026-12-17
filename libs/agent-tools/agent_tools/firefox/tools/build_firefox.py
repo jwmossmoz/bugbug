@@ -1,11 +1,10 @@
 """Build Firefox with a given mozconfig."""
 
 import asyncio
+import logging
 import os
 from pathlib import Path
 from typing import Any
-
-from .sccache import record_build
 
 
 async def build_firefox(
@@ -14,7 +13,7 @@ async def build_firefox(
     objdir: Path,
     target: str | None = None,
     *,
-    sccache_stats_path: Path | None = None,
+    upload_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Build Firefox using a specified mozconfig.
 
@@ -27,7 +26,7 @@ async def build_firefox(
         target: Optional build target (e.g. a directory like ``docshell/base``).
             When set, only that target is built -- far faster than a full tree
             build and enough to verify a localized fix compiles.
-        sccache_stats_path: Optional per-run JSONL log for compiler cache statistics.
+        upload_dir: Per-run directory for Firefox build artifacts.
 
     Returns:
         Dict with build result information (success, build_dir, message,
@@ -49,6 +48,15 @@ async def build_firefox(
         env = os.environ.copy()
         env["MOZCONFIG"] = str(mozconfig_path.resolve())
         env["CLAUDECODE"] = "1"
+
+        # Firefox's default make target writes sccache-stats.json when using sccache.
+        if upload_dir is not None and not target:
+            try:
+                upload_dir.mkdir(parents=True, exist_ok=True)
+                env["UPLOAD_PATH"] = str(upload_dir.resolve())
+                env["SCCACHE_VERBOSE_STATS"] = "1"
+            except OSError:
+                logging.exception("Could not prepare Firefox upload directory")
 
         # `mach bootstrap` installs rust under ~/.cargo/bin and clang under
         # ~/.mozbuild/clang/bin, neither of which is on the default PATH. Without
@@ -79,23 +87,21 @@ async def build_firefox(
                 stderr.decode("utf-8", errors="ignore") if stderr else "",
             )
 
-        async with record_build(sccache_stats_path, env, target) as record:
-            if target:
-                # mach skips directory targets unless allowed (Bug 2014764). A
-                # directory needs the generated headers, and the clang plugin when
-                # configure enabled it, since every compile then loads the plugin.
+        if target:
+            # mach skips directory targets unless allowed (Bug 2014764). A
+            # directory needs the generated headers, and the clang plugin when
+            # configure enabled it, since every compile then loads the plugin.
+            returncode, stdout_output, stderr_output = await mach_build(
+                "pre-export", "export"
+            )
+            if returncode == 0:
+                plugin_dir = objdir / "build" / "clang-plugin"
+                plugin = ["build/clang-plugin"] if plugin_dir.is_dir() else []
                 returncode, stdout_output, stderr_output = await mach_build(
-                    "pre-export", "export"
+                    "--allow-subdirectory-build", *plugin, target
                 )
-                if returncode == 0:
-                    plugin_dir = objdir / "build" / "clang-plugin"
-                    plugin = ["build/clang-plugin"] if plugin_dir.is_dir() else []
-                    returncode, stdout_output, stderr_output = await mach_build(
-                        "--allow-subdirectory-build", *plugin, target
-                    )
-            else:
-                returncode, stdout_output, stderr_output = await mach_build()
-            record["returncode"] = returncode
+        else:
+            returncode, stdout_output, stderr_output = await mach_build()
 
         if returncode == 0:
             return {
