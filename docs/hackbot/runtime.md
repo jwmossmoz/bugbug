@@ -80,14 +80,16 @@ what makes local runs faithful.
 | `changes/phabricator_diff.json`   | Prebuilt Phabricator submission payload (only when needed) |
 | `attachments/<action_idx>/<name>` | Files attached to a recorded action                        |
 
-For native builds configured to use sccache, `build_firefox` records the target,
-duration in seconds, exit code and compiler cache counters. A directory build
-and its prerequisites count as one invocation. The tool uses Firefox's report
-when available and otherwise queries the daemon, including after failed builds.
-`delta` is the change in counters during the build. `snapshot` is the final
-reading when the baseline was missing or counters decreased. Counters are
-shared by builds using the same daemon. `source: unavailable` means no reading,
-not zero hits.
+Each `build_firefox` call records its target, duration in seconds and exit code.
+A directory build and its prerequisites count as one call. `before` and `after`
+hold the original sccache JSON, or `null` for a missing reading. The tool uses a
+fresh Firefox report for `after` if available, otherwise it queries the daemon.
+It does not enable reporting or change the build environment.
+
+Counters are cumulative and can span several builds. A daemon can return empty
+counters after shutdown, so an `indeterminate` reading does not prove a build
+had no cache hits. `source: unavailable` means no final reading. `skipped` gives
+the reason the tool did not query sccache.
 
 ### Chained runs
 
