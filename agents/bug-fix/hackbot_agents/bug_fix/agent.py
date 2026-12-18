@@ -127,7 +127,6 @@ def _write_mozconfig(fx_ctx: FirefoxContext) -> None:
     """
     if fx_ctx.mozconfig.exists():
         return
-    objdir = quote(str(fx_ctx.objdir))
     fx_ctx.mozconfig.write_text(
         "ac_add_options --enable-application=browser\n"
         "ac_add_options --enable-debug\n"
@@ -135,14 +134,7 @@ def _write_mozconfig(fx_ctx: FirefoxContext) -> None:
         "ac_add_options --enable-clang-plugin\n"
         # For the evaluate_js_shell tool: desktop builds skip the JS shell.
         "ac_add_options --enable-js-shell\n"
-        f"mk_add_options MOZ_OBJDIR={objdir}\n"
-        # Mirror Gecko's default_sccache_basedirs before configure starts the
-        # daemon. Local disk caches must not share normalized keys (sccache#2863).
-        'if [ "$CCACHE" = sccache ] && [ -n "$SCCACHE_GCS_BUCKET" ] &&\n'
-        '   [ "$SCCACHE_GCS_RW_MODE" = READ_ONLY ] && [ -z "${SCCACHE_BASEDIRS+x}" ]; then\n'
-        f'  export SCCACHE_BASEDIRS={objdir}:"$topsrcdir":'
-        '"${SYSROOT:-${MOZBUILD_STATE_PATH:-$HOME/.mozbuild}/sysroot-x86_64-linux-gnu}"\n'
-        "fi\n"
+        f"mk_add_options MOZ_OBJDIR={quote(str(fx_ctx.objdir))}\n"
     )
 
 
