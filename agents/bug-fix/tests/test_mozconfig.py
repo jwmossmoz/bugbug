@@ -11,16 +11,16 @@ def test_sccache_basedirs(tmp_path):
     _write_mozconfig(ctx)
 
     def basedirs(**env):
+        script = """
+            ac_add_options() { :; }
+            mk_add_options() { :; }
+            topsrcdir=$PWD
+            . ./.mozconfig
+            sh -c 'printf %s "$SCCACHE_BASEDIRS"'
+        """
         return subprocess.check_output(
-            [
-                "/bin/sh",
-                "-ec",
-                "ac_add_options() { :; }; mk_add_options() { :; }; "
-                'topsrcdir=$1; . "$2"; printf %s "$SCCACHE_BASEDIRS"',
-                "sh",
-                ctx.source_dir,
-                ctx.mozconfig,
-            ],
+            ["/bin/sh", "-ec", script],
+            cwd=ctx.source_dir,
             env={"CCACHE": "sccache", "SCCACHE_GCS_RW_MODE": "READ_ONLY", **env},
             text=True,
         )
