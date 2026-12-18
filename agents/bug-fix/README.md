@@ -26,6 +26,11 @@ of three modes:
   works out what the developer asked for and acts on it. If the run records any
   action, it also records clearing the needinfo flag.
 
+For read-only GCS builds, the generated desktop mozconfig sets
+`SCCACHE_BASEDIRS` to the object directory, checkout and Linux x86-64 sysroot,
+in Firefox CI order. This keeps workspace paths out of cache keys without
+enabling CI packaging. Existing mozconfigs and explicit base directories win.
+
 ### Triage rules
 
 Rulesets in [`rules/`](hackbot_agents/bug_fix/rules/) are free-form Markdown; the
